@@ -11,7 +11,7 @@
 
 Use `just` (bare `just` lists the recipes).
 
-- `just check` - format check, clippy, tests and doctests. **Work is not done until this passes.**
+- `just check` - format check, clippy, tests and doctests. This is the gate, and a hook runs it for you.
 - `just test name_filter` - run a subset while iterating (nextest filter)
 - `cargo add <crate>` - change dependencies, then run `just deny`
 
@@ -19,7 +19,11 @@ Use `just` (bare `just` lists the recipes).
 
 - A behaviour change needs a test that fails before the change and passes
   after: a unit test beside the code, or an integration test in `tests/`.
-- Hooks format every edit and run `just check` when you finish.
+- Hooks format every edit and, when you finish, run `just check` and hand any
+  failure back to you: do not run it yourself before stopping, run the narrower
+  recipes above while iterating. The hook skips it when only Markdown, `docs/`
+  or `.claude/` changed; if `check` starts reading such a file (say, a README
+  used as a doctest), drop its pattern from `.claude/hooks/gate.sh`.
 - Clippy runs with `pedantic` and `-D warnings`. Do not add `#[allow(...)]` to
   get green; if a lint is wrong for this project, configure it under `[lints]`
   in `Cargo.toml` with a reason.

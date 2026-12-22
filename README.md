@@ -73,15 +73,18 @@ and `default`, which lists the recipes. `setup` also installs the git hooks.
 Kept deliberately small: one `CLAUDE.md` and one `.claude/settings.json` with
 two short hook scripts.
 
-- **Verification** - `CLAUDE.md` names `just check` as the definition of done
-  and says what kind of test each change needs.
+- **Verification** - `CLAUDE.md` names `just check` as the definition of done,
+  says the `Stop` hook runs it (so Claude does not run it twice), and says
+  what kind of test each change needs.
 - **Hooks**
   - `SessionStart` runs `just doctor`, so Claude knows about missing tools up front.
   - `PreToolUse` blocks hand-edits of generated files (lockfiles, copier
     answers, generated stubs, vendored CPM.cmake) and says what to do instead.
   - `PostToolUse` runs `just fmt` after every edit.
-  - `Stop` runs `just check` when the tree changed since it last passed and
-    hands failures back to Claude, giving up after three failed fix attempts.
+  - `Stop` runs `just check` when a file it can see changed since it last
+    passed and hands failures back to Claude, giving up after three failed
+    fix attempts. Changes only to files `check` does not read (Markdown,
+    `docs/` and some config files, listed in `gate.sh`) skip it.
 - **Language servers** - the settings enable the matching plugin:
   `astral@astral-sh` (ty), `rust-analyzer-lsp` and `clangd-lsp` from the
   official marketplace.

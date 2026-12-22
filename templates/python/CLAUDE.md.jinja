@@ -11,14 +11,18 @@
 
 Use `just` (bare `just` lists the recipes) and `uv run`; never `pip` or a bare `python`.
 
-- `just check` - format check, lint, type check, tests. **Work is not done until this passes.**
+- `just check` - format check, lint, type check, tests. This is the gate, and a hook runs it for you.
 - `just test -k name` - run a subset while iterating
 - `uv add <pkg>` / `uv add --dev <pkg>` - change dependencies
 
 ## Verification
 
 - A behaviour change needs a test in `tests/` that fails before the change and passes after.
-- Hooks format every edit and run `just check` when you finish.
+- Hooks format every edit and, when you finish, run `just check` and hand any
+  failure back to you: do not run it yourself before stopping, run the narrower
+  recipes above while iterating. The hook skips it when only Markdown, `docs/`
+  or `.claude/` changed; if `check` starts reading such a file (say, a README
+  used as a doctest), drop its pattern from `.claude/hooks/gate.sh`.
 - ruff runs with every rule enabled. Do not add `# noqa` or `# type: ignore`
   to get green; if a rule is wrong for this project, disable it in
   `pyproject.toml` with a reason.

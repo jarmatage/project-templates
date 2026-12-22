@@ -38,8 +38,8 @@
   ],
   "buildPresets": [
     { "name": "dev", "configurePreset": "dev" },
-    { "name": "san", "configurePreset": "san" },
-    { "name": "coverage", "configurePreset": "coverage" }
+    { "name": "san", "configurePreset": "san", "targets": ["core_tests"] },
+    { "name": "coverage", "configurePreset": "coverage", "targets": ["core_tests"] }
   ],
   "testPresets": [
     {

@@ -17,14 +17,18 @@ A C++{{ cpp_standard }} library in the [pitchfork layout](https://github.com/vec
 Use `just` (bare `just` lists the recipes), which wraps the CMake presets; do
 not invoke the compiler or `make` directly.
 
-- `just check` - format check, clang-tidy, build and tests with warnings as errors. **Work is not done until this passes.**
+- `just check` - format check, clang-tidy, build and tests with warnings as errors. This is the gate, and a hook runs it for you.
 - `just test-san` - tests under ASan + UBSan; run it after touching memory, lifetimes or arithmetic
 - Dependencies: `CPMAddPackage(...)` with a pinned version, in the CMake file that needs it
 
 ## Verification
 
 - A behaviour change needs a Catch2 test in `tests/` that fails before the change and passes after.
-- Hooks format every edit and run `just check` when you finish.
+- Hooks format every edit and, when you finish, run `just check` and hand any
+  failure back to you: do not run it yourself before stopping, run the narrower
+  recipes above while iterating. The hook skips it when only Markdown, `docs/`
+  or `.claude/` changed; if `check` starts reading such a file (say, a README
+  used as a doctest), drop its pattern from `.claude/hooks/gate.sh`.
 - Compiler warnings and clang-tidy findings are errors. Do not add `NOLINT` or
   warning pragmas to get green; configure the check in `.clang-tidy` with a reason.
 - Prefer clangd over text search for navigating C++.

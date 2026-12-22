@@ -17,7 +17,7 @@ A Python package whose implementation is a C++{{ cpp_standard }} extension (nano
 
 Use `just` (bare `just` lists the recipes) and `uv run`; never `pip` or a bare `python`.
 
-- `just check` - format check, clang-tidy + ruff, ty, C++ and Python tests. **Work is not done until this passes.**
+- `just check` - format check, clang-tidy + ruff, ty, C++ and Python tests. This is the gate, and a hook runs it for you.
 - `just test-cpp` / `just test-py -k name` - run one side while iterating
 - `just test-san` - C++ tests under ASan + UBSan; run it after touching memory, lifetimes or arithmetic
 
@@ -25,7 +25,11 @@ Use `just` (bare `just` lists the recipes) and `uv run`; never `pip` or a bare `
 
 - Logic changes need a Catch2 test in `cpp/tests`; anything visible from
   Python also needs a pytest test. Tests must fail before the change and pass after.
-- Hooks format every edit and run `just check` when you finish.
+- Hooks format every edit and, when you finish, run `just check` and hand any
+  failure back to you: do not run it yourself before stopping, run the narrower
+  recipes above while iterating. The hook skips it when only Markdown, `docs/`
+  or `.claude/` changed; if `check` starts reading such a file (say, a README
+  used as a doctest), drop its pattern from `.claude/hooks/gate.sh`.
 - Compiler warnings, clang-tidy findings and every ruff rule are errors. Do not
   add `NOLINT`, `# noqa` or `# type: ignore` to get green; configure the check
   in `.clang-tidy` / `pyproject.toml` with a reason.

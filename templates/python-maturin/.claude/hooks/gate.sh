@@ -1,18 +1,32 @@
 #!/bin/sh
-# Stop hook: run `just check` if the working tree changed since it last passed.
+# Stop hook: run `just check` if a file it can see changed since it last passed.
 # Exit 2 hands the failure back to Claude, which keeps working until it is green.
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 input=$(cat)
 ok=.claude/.gate-ok
 tries=.claude/.gate-tries
 
+# Files no recipe in `check` reads; changing only these skips the gate.
+# Remove a pattern if `check` starts reading it (e.g. a README in doctests).
+set -- . \
+  ':(exclude,glob)**/*.md' \
+  ':(exclude)LICENSE' \
+  ':(exclude).claude' \
+  ':(exclude).pre-commit-config.yaml' \
+  ':(exclude).copier-answers.yml' \
+  ':(exclude)docs' \
+  ':(exclude)mkdocs.yml' \
+  ':(exclude)deny.toml' \
+  ':(exclude).clangd'
+
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  state=$({
-    git rev-parse HEAD
-    git diff --cached
-    git diff
-    git ls-files --others --exclude-standard -z | xargs -0 cksum
-  } 2>/dev/null | cksum)
+  # Content of every tracked or untracked, non-ignored file the gate can see.
+  state=$(git ls-files -z --cached --others --exclude-standard -- "$@" |
+    xargs -0 cksum 2>&1 | cksum)
+  if [ ! -f "$ok" ] && [ -z "$(git status --porcelain --untracked-files=normal -- "$@")" ]; then
+    # No green run recorded yet and nothing the gate sees differs from HEAD.
+    echo "$state" >"$ok"
+  fi
   if [ "$state" = "$(cat "$ok" 2>/dev/null)" ]; then
     rm -f "$tries"
     exit 0
