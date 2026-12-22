@@ -41,13 +41,12 @@
     {
       "name": "release",
       "displayName": "Optimized build of the library alone",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/${presetName}",
+      "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
+        "{{ package_name | upper }}_WARNINGS_AS_ERRORS": "OFF",
         "{{ package_name | upper }}_BUILD_TESTS": "OFF",
-        "{{ package_name | upper }}_BUILD_EXAMPLES": "OFF",
-        "CPM_SOURCE_CACHE": "${sourceDir}/.cache/cpm"
+        "{{ package_name | upper }}_BUILD_EXAMPLES": "OFF"
       }
     }
   ],
