@@ -3,6 +3,7 @@
 package := `ls src`
 cpp_sources := `find cpp -name '*.cpp' | sort | tr '\n' ' '`
 cpp_files := cpp_sources + `find cpp -name '*.hpp' | sort | tr '\n' ' '`
+stubgen := "uv run python -m nanobind.stubgen -q -m " + package + "._core"
 
 default:
     @just --list
@@ -32,24 +33,24 @@ fmt:
     uv run --no-sync ruff check --fix-only --unfixable F401 --quiet
     uv run --no-sync ruff format --quiet
 
-# Fail if anything is unformatted
+# Fail if anything is unformatted (--only-dev: ruff does not need the extension built)
 fmt-check:
     clang-format --dry-run --Werror {{ cpp_files }}
-    uv run ruff format --check
+    uv run --only-dev ruff format --check
 
 # Lint with clang-tidy (warnings are errors) and ruff
 lint:
     cmake --preset dev > /dev/null
     clang-tidy -p build/dev --quiet {{ cpp_sources }}
-    uv run ruff check
+    uv run --only-dev ruff check
 
 # Regenerate the type stub (signatures and docstrings) from the built extension
 stubs:
-    uv run python -m nanobind.stubgen -q -m {{ package }}._core -o src/{{ package }}/_core.pyi
+    {{ stubgen }} -o src/{{ package }}/_core.pyi
 
 # Type-check Python with ty, after checking that the committed stub matches the extension
 typecheck:
-    uv run python -m nanobind.stubgen -q -m {{ package }}._core -o build/_core.pyi
+    {{ stubgen }} -o build/_core.pyi
     diff -u src/{{ package }}/_core.pyi build/_core.pyi || (echo "Stub is stale: run 'just stubs'" && exit 1)
     uv run ty check
 
@@ -73,7 +74,7 @@ test-san:
 cov:
     cmake --workflow --preset coverage
     uv run gcovr --root . --filter cpp/include --filter cpp/src --exclude-directories build/coverage/_deps build/coverage
-    uv run pytest --cov --cov-report=term-missing
+    uv run pytest --cov
 
 # Build the MkDocs site into site/
 docs:

@@ -146,9 +146,7 @@ def render(answers: dict[str, str], tmp_path: Path) -> Path:
         if path.is_file() and path.suffix in parsers:
             try:
                 parsers[path.suffix](path.read_text())
-            except ValueError as error:  # the TOML and JSON errors are ValueErrors
-                pytest.fail(f"{path.relative_to(project)} does not parse: {error}")
-            except yaml.YAMLError as error:
+            except (ValueError, yaml.YAMLError) as error:  # the TOML and JSON errors are ValueErrors
                 pytest.fail(f"{path.relative_to(project)} does not parse: {error}")
     return project
 
@@ -181,8 +179,8 @@ def test_answers_that_would_break_quoting_are_rejected(field: str, value: str, t
         render({"template": "rust", field: value}, tmp_path)
 
 
-# Files that CLAUDE.md calls deliberate copies, plus the config the two C++ and
-# the two Rust templates share. A change to one must be made to all.
+# Files that CLAUDE.md calls deliberate copies, plus the config that the C++,
+# Rust and Python templates share. A change to one must be made to all.
 COPIES = {
     ".claude/hooks/gate.sh": TEMPLATES,
     "LICENSE.jinja": TEMPLATES,
@@ -191,6 +189,8 @@ COPIES = {
     ".clang-format": ["cpp", "python-nanobind"],
     ".clangd": ["cpp", "python-nanobind"],
     "deny.toml": ["rust", "python-maturin"],
+    "rust-toolchain.toml.jinja": ["rust", "python-maturin"],
+    ".pre-commit-config.yaml": ["python", "python-maturin", "python-nanobind"],
 }
 
 

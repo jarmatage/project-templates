@@ -24,15 +24,15 @@ fmt:
     uv run --no-sync ruff check --fix-only --unfixable F401 --quiet
     uv run --no-sync ruff format --quiet
 
-# Fail if anything is unformatted
+# Fail if anything is unformatted (--only-dev: ruff does not need the extension built)
 fmt-check:
     cargo fmt --all --check
-    uv run ruff format --check
+    uv run --only-dev ruff format --check
 
 # Lint with clippy (warnings are errors) and ruff
 lint:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
-    uv run ruff check
+    uv run --only-dev ruff check
 
 # Type-check Python with ty
 typecheck:
@@ -55,7 +55,7 @@ test: test-rust test-py
 # Coverage: Rust core via llvm-cov, Python package via pytest-cov
 cov:
     cargo llvm-cov nextest --workspace
-    uv run pytest --cov --cov-report=term-missing
+    uv run pytest --cov
 
 # Check Rust dependencies: advisories, licenses, duplicates, sources
 deny:

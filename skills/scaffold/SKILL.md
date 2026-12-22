@@ -16,21 +16,16 @@ The copier templates live in this plugin: `${CLAUDE_PLUGIN_ROOT}` (questions in
 Read `${CLAUDE_PLUGIN_ROOT}/copier.yml` for the authoritative question list.
 Take what the user already gave (arguments, conversation) and ask only for what
 is missing, in one batch. Do not ask about questions whose `when` is false for
-the chosen template.
+the chosen template. Use the defaults in `copier.yml`, except for these:
 
 | Answer | Applies to | Default |
 | --- | --- | --- |
-| `template` | all | ask: `python`, `python-maturin`, `python-nanobind`, `rust`, `cpp` |
+| `template` | all | ask |
 | destination | all | `./<project_name>`; must not exist or must be empty |
 | `project_name` | all | destination directory name (lowercase, hyphenated) |
-| `package_name` | all | `project_name` with `-` replaced by `_` |
 | `description` | all | ask |
 | `author_name`, `author_email` | all | `git config user.name` / `user.email` |
-| `license` | all | `MIT` (or `Apache-2.0`) |
-| `python_kind` | `python` | `lib` (or `app`) |
-| `python_version` | `python*` | `3.14` |
 | `rust_channel` | `rust`, `python-maturin` | the installed stable version from `rustc --version`, else `stable` |
-| `cpp_standard` | `cpp`, `python-nanobind` | `23` |
 
 In the same batch, ask whether to finish with an initial commit (default: no).
 Do not ask when the destination is inside an existing repository.

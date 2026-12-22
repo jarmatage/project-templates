@@ -15,7 +15,7 @@ dev = [
     "pytest>=9",
     "pytest-cov>=7",
     "ruff>=0.17",
-    "ty>=0.0.100",
+    "ty>=1",
 ]
 docs = [
     "mkdocs-material>=9.6",
@@ -40,6 +40,9 @@ cache-keys = [
     { file = "crates/**/Cargo.toml" },
     { file = "crates/**/*.rs" },
 ]
+
+[tool.ruff.format]
+exclude = ["*.md"] # the Stop and git hooks skip Markdown-only changes
 
 [tool.ruff.lint]
 # Everything is on; switch a rule off here, with a reason, rather than inline.
@@ -67,7 +70,7 @@ disjoint-cast = "error"                     # no cast between unrelated types
 dynamic-function-decorator-return = "error" # decorators keep the function's type
 missing-type-argument = "error"             # no bare `list` or `dict`
 unsound-assignment = "error"                # `Any` does not pass for a declared type
-unsound-return-statement = "error"
+unsound-return = "error"
 unsound-yield = "error"
 
 [tool.pytest.ini_options]
@@ -82,4 +85,4 @@ branch = true
 
 [tool.coverage.report]
 show_missing = true
-exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:"]
+exclude_also = ["if __name__ == .__main__.:"]
