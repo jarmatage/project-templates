@@ -1,0 +1,94 @@
+# Developer commands. `just verify`, the quick gate, and `just check`, the full one,
+# run the checks that are due (tools/gate.py; tools/checks.py says what each reads).
+
+default:
+    @just --list
+
+# Create the environment (builds the extension) and install the git hooks
+setup:
+    uv sync
+    -git rev-parse --git-dir > /dev/null 2>&1 && uv run prek install
+
+# Report missing tools
+doctor:
+    @command -v uv > /dev/null || echo "MISSING uv: https://docs.astral.sh/uv/getting-started/installation/"
+    @command -v cargo > /dev/null || echo "MISSING cargo: https://rustup.rs"
+    @command -v cargo-nextest > /dev/null || echo "MISSING cargo-nextest: cargo install --locked cargo-nextest"
+    @command -v cargo-llvm-cov > /dev/null || echo "MISSING cargo-llvm-cov: cargo install --locked cargo-llvm-cov"
+    @command -v cargo-deny > /dev/null || echo "MISSING cargo-deny: cargo install --locked cargo-deny"
+    @command -v rust-analyzer > /dev/null || echo "MISSING rust-analyzer (language server): rustup component add rust-analyzer"
+    @command -v python3 > /dev/null || echo "MISSING python3 (tools/gate.py): install your distribution's python3 package"
+    @test -d .venv || echo "No .venv yet: run 'just setup'"
+
+# Format Rust and Python; apply safe Python lint fixes
+fmt:
+    cargo fmt --all
+    uv run --only-dev ruff check --fix-only --unfixable F401 --quiet
+    uv run --only-dev ruff format --quiet
+
+# Fail if anything is unformatted (--only-dev: ruff does not need the extension built)
+fmt-check:
+    cargo fmt --all --check
+    uv run --only-dev ruff format --check
+
+# Lint with clippy (warnings are errors) and ruff
+lint:
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
+    uv run --only-dev ruff check
+
+# Type-check Python with ty
+typecheck:
+    uv run ty check
+
+# Run the Rust tests; extra arguments go to nextest
+[positional-arguments]
+test-rust *args:
+    cargo nextest run --workspace "$@"
+
+# Run the examples in the Rust documentation
+doctest:
+    cargo test --doc --workspace
+
+# Run the Python tests against a freshly built extension; extra arguments go to pytest
+[positional-arguments]
+test-py *args:
+    uv run pytest "$@"
+
+# Run all tests
+test: test-rust doctest test-py
+
+# Coverage: Rust core via llvm-cov, Python package via pytest-cov
+cov:
+    cargo llvm-cov nextest --workspace
+    uv run pytest --cov
+
+# Check Rust dependencies: advisories, licenses, duplicates, sources
+deny:
+    cargo deny check
+
+# Build rustdoc into target/doc and the MkDocs site into site/
+docs:
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+    uv run --group docs mkdocs build --strict
+
+# Serve the MkDocs site with live reload; restart it to pick up Rust changes: just docs-serve [port]
+docs-serve port="8000":
+    uv run --group docs mkdocs serve --dev-addr localhost:{{ port }}
+
+# Build the sdist and wheel into dist/
+build:
+    uv build
+
+# The quick gate: format, lint, type-check and test. Commits and Claude's hooks run it
+[no-exit-message]
+verify *args:
+    @python3 tools/gate.py quick {{ args }}
+
+# The full gate, once before a branch is merged: every check that is due, also the doctests, docs and dependencies
+[no-exit-message]
+check *args:
+    @python3 tools/gate.py full {{ args }}
+
+# Say which checks are due
+due:
+    @python3 tools/gate.py due

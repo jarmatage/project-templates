@@ -1,0 +1,11 @@
+# Run by prek (or pre-commit) on `git commit`. The recipe knows which files each
+# check reads and skips what has passed, so it runs on every commit.
+repos:
+  - repo: local
+    hooks:
+      - id: verify
+        name: just verify
+        entry: just verify --stage
+        language: system
+        pass_filenames: false
+        always_run: true

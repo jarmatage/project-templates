@@ -1,0 +1,61 @@
+# {{ project_name }}
+
+{{ description }}
+
+## Layout
+
+- `src/lib.rs` - the library crate; unit tests live next to the code in `mod tests`
+- `tests/` - integration tests that use only the public API
+- `tools/` - the gate
+
+## Commands
+
+Use `just` (bare `just` lists the recipes).
+
+- `just test name_filter` - run the tests you are working on (nextest filter)
+- `cargo add <crate>` - change dependencies
+
+## Checks
+
+`tools/gate.py` notes the content each check passed on, and runs it again only
+when something it reads has changed.
+`just due` says what is left to run, and `tools/checks.py` what each check reads.
+
+| When | What runs | Who runs it |
+| --- | --- | --- |
+| While you edit | `just test name_filter` for the tests in question | whoever edits |
+| At each commit, and when a turn that changed files ends | the quick gate, `just verify`: format (it rewrites), clippy and tests | hooks |
+| Once, before a branch is merged or pushed | the full gate, `just check`: besides, the doctests, the docs and `cargo deny` | the main agent |
+
+- Don't run a gate or the whole suite to find out whether you are done.
+  Commit or finish: a failure comes back to you.
+- A subagent that changes code works in its own worktree, runs only the tests it
+  is working on, and commits. The main agent merges the branches and runs
+  `just check` once.
+- A subagent that reviews or explores runs no gate, only the tests that prove or
+  disprove a finding.
+- Don't edit files while a gate runs: what it checked is then not noted. A
+  commit waits for a gate that is running.
+- Tests run at every commit, so keep each under a few seconds.
+- A new kind of file counts as read by the checks. If a check starts reading
+  one that is left out (say, a README used as a doctest), change `tools/checks.py`.
+
+## Verification
+
+- A behaviour change needs a test that fails before the change and passes
+  after: a unit test beside the code, or an integration test in `tests/`.
+- Clippy runs with `pedantic` and `-D warnings`. Do not add `#[allow(...)]` or
+  `#[expect(...)]` to get green; if a lint is wrong for this project, configure it under `[lints]`
+  in `Cargo.toml` with a reason.
+
+## Gotchas
+
+Those of one part of the code go in `.claude/rules/<part>.md`, with the `paths`
+they are for, and load when such a file is read.
+
+- `unsafe` is forbidden and public items must be documented (`[lints]` in `Cargo.toml`).
+- `just test name` filters test names, not files: a file is run with
+  `just test --test public_api`. A filter that matches no name runs 0 tests.
+- nextest does not run doctests; `just doctest` does.
+- Never share a target directory (`CARGO_TARGET_DIR`) between worktrees or
+  clones: cargo takes the other's build for its own and tests the wrong code.

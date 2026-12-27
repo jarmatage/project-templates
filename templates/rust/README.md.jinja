@@ -1,0 +1,30 @@
+# {{ project_name }}
+
+{{ description }}
+
+## Development
+
+Requires [rustup](https://rustup.rs) and [just](https://just.systems/); the
+toolchain itself is pinned in `rust-toolchain.toml`. `just doctor` lists any
+missing cargo tools with install commands.
+
+```sh
+just setup   # fetch dependencies, install git hooks
+just verify  # the quick gate: format, clippy, tests
+just check   # the full gate, before a merge: also doctests, docs, dependency policy
+just         # list every recipe
+```
+
+| Task | Tool |
+| --- | --- |
+| Build and dependencies | cargo |
+| Format and lint | rustfmt, clippy (pedantic, warnings are errors) |
+| Tests and coverage | cargo-nextest, cargo-llvm-cov |
+| Dependency policy | cargo-deny |
+| Docs | rustdoc |
+| Git hooks | prek |
+
+The repository carries Claude Code settings (`CLAUDE.md`, `.claude/`): `just verify`
+runs at each commit and before Claude finishes a turn that changed files. Both
+gates run a check only if something it reads has changed since it last passed
+(`tools/gate.py`).

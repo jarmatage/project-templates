@@ -1,0 +1,93 @@
+# Developer commands. `just verify`, the quick gate, and `just check`, the full one,
+# run the checks that are due (tools/gate.py; tools/checks.py says what each reads).
+
+files := `find include src tests examples -name '*.cpp' -o -name '*.hpp' | sort | tr '\n' ' '`
+
+default:
+    @just --list
+
+# Configure the dev build (downloads dependencies, writes compile_commands.json) and install the git hooks
+setup:
+    cmake --preset dev
+    -git rev-parse --git-dir > /dev/null 2>&1 && prek install
+
+# Report missing tools
+doctor:
+    @command -v c++ > /dev/null || command -v g++ > /dev/null || command -v clang++ > /dev/null || echo "MISSING a C++ compiler (g++ or clang++)"
+    @command -v cmake > /dev/null || echo "MISSING cmake: install your distribution's cmake package"
+    @command -v ninja > /dev/null || echo "MISSING ninja: install your distribution's ninja package (ninja-build on Debian, Ubuntu and Fedora)"
+    @command -v clang-format > /dev/null || echo "MISSING clang-format: install your distribution's clang-format package"
+    @command -v clang-tidy > /dev/null || echo "MISSING clang-tidy: install your distribution's clang-tidy package"
+    @command -v gcovr > /dev/null || echo "MISSING gcovr (coverage): uv tool install gcovr"
+    @command -v doxygen > /dev/null || echo "MISSING doxygen (docs): install your distribution's doxygen package"
+    @command -v python3 > /dev/null || echo "MISSING python3 (tools/gate.py): install your distribution's python3 package"
+    @command -v prek > /dev/null || echo "MISSING prek (git hooks): uv tool install prek"
+    @command -v ccache > /dev/null || echo "OPTIONAL ccache not found: rebuilds will be slower"
+    @test -f build/dev/compile_commands.json || echo "No dev build yet (clangd and clang-tidy need it): run 'just setup'"
+
+# Format
+fmt:
+    clang-format -i {{ files }}
+
+# Fail if anything is unformatted
+fmt-check:
+    clang-format --dry-run --Werror {{ files }}
+
+# Lint with clang-tidy: the files given, or all that a change since their last pass can reach; warnings are errors
+[no-exit-message]
+[positional-arguments]
+lint *files:
+    @python3 tools/gate.py lint "$@"
+
+# Build, and run the tests: all, or those that the arguments select, as Catch2 takes them (just test "fibonacci*")
+[positional-arguments]
+test *args: build-dev
+    #!/bin/sh
+    if [ $# -eq 0 ]; then exec ctest --preset dev; fi
+    exec build/dev/tests/*_tests "$@"
+
+[private]
+configure-dev:
+    cmake --preset dev
+
+[private]
+build-dev: configure-dev
+    cmake --build --preset dev
+
+# Run all tests in the build that is there
+[private]
+run-tests:
+    ctest --preset dev
+
+# Run the tests under AddressSanitizer and UndefinedBehaviorSanitizer
+test-san:
+    cmake --workflow --preset san
+
+# Run the tests with a coverage report
+cov:
+    cmake --workflow --preset coverage
+    gcovr --root . --filter include --filter src --exclude-directories build/coverage/_deps build/coverage
+
+# Build the API documentation into build/docs
+docs:
+    mkdir -p build/docs
+    doxygen docs/Doxyfile
+
+# Build in release mode into build/release
+build:
+    cmake --preset release
+    cmake --build --preset release
+
+# The quick gate: format, build, test, and lint what changed. Commits and Claude's hooks run it
+[no-exit-message]
+verify *args:
+    @python3 tools/gate.py quick {{ args }}
+
+# The full gate, once before a branch is merged: every check that is due, also the sanitizers
+[no-exit-message]
+check *args:
+    @python3 tools/gate.py full {{ args }}
+
+# Say which checks are due
+due:
+    @python3 tools/gate.py due

@@ -1,0 +1,5 @@
+# Print the tests that fail, all of them, and not a line for each that passes.
+[profile.default]
+status-level = "fail"
+final-status-level = "fail"
+fail-fast = false

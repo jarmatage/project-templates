@@ -1,0 +1,30 @@
+# {{ project_name }}
+
+{{ description }}
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
+
+```sh
+just setup   # create the environment, install git hooks
+just verify  # the quick gate: format, lint, type check, tests
+just check   # the full gate, before a merge: also the docs
+just         # list every recipe
+```
+
+| Task | Tool |
+| --- | --- |
+| Packaging and environments | uv |
+| Format and lint | ruff |
+| Type check | ty |
+| Tests and coverage | pytest, pytest-cov |
+| Docs | MkDocs Material, mkdocstrings |
+| Git hooks | prek |
+
+The repository carries Claude Code settings (`CLAUDE.md`, `.claude/`): `just verify`
+runs at each commit and before Claude finishes a turn that changed files. Both
+gates run a check only if something it reads has changed since it last passed
+(`tools/gate.py`).
+
+The Astral plugin provides Claude with the ty language server.

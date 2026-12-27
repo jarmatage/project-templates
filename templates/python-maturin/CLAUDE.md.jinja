@@ -1,0 +1,73 @@
+# {{ project_name }}
+
+{{ description }}
+
+A Python package whose implementation is a Rust extension (PyO3, built by maturin).
+
+## Layout
+
+- `crates/core/` - pure-Rust logic, no Python dependency; unit tests beside the code
+- `crates/py/` - thin PyO3 bindings, compiled to `{{ package_name }}._core`
+- `src/{{ package_name }}/` - the Python package: re-exports, `_core.pyi` stubs, `py.typed`
+- `tests/` - pytest suite that exercises the built extension
+- `docs/` - MkDocs site; the API page is generated from the built extension, so Python docstrings are the `///` comments on each `#[pyfunction]`
+- `tools/` - the gate
+
+## Commands
+
+Use `just` (bare `just` lists the recipes), `uv run` and `cargo`; never `pip`,
+`maturin develop` or a bare `python`.
+
+- `just test-rust name_filter` / `just test-py -k name` - run the tests you are working on
+- `uv add <pkg>` / `cargo add -p {{ project_name }}-core <crate>` - change dependencies
+
+## Checks
+
+`tools/gate.py` notes the content each check passed on, and runs it again only
+when something it reads has changed.
+`just due` says what is left to run, and `tools/checks.py` what each check reads.
+
+| When | What runs | Who runs it |
+| --- | --- | --- |
+| While you edit | `just test-rust name_filter`, `just test-py -k name` for the tests in question | whoever edits |
+| At each commit, and when a turn that changed files ends | the quick gate, `just verify`: format (it rewrites), clippy + ruff, ty, Rust and Python tests | hooks |
+| Once, before a branch is merged or pushed | the full gate, `just check`: besides, the doctests, the docs and `cargo deny` | the main agent |
+
+- Don't run a gate or the whole suite to find out whether you are done.
+  Commit or finish: a failure comes back to you.
+- A subagent that changes code works in its own worktree, runs only the tests it
+  is working on, and commits. The main agent merges the branches and runs
+  `just check` once.
+- A subagent that reviews or explores runs no gate, only the tests that prove or
+  disprove a finding.
+- Don't edit files while a gate runs: what it checked is then not noted. A
+  commit waits for a gate that is running.
+- Tests run at every commit, so keep each under a few seconds.
+- A new kind of file counts as read by the checks. If a check starts reading
+  one that is left out (say, a README used as a doctest), change `tools/checks.py`.
+
+## Verification
+
+- Logic changes need a Rust test in `crates/core`; anything visible from Python
+  also needs a pytest test. Tests must fail before the change and pass after.
+- Clippy runs with `pedantic` and `-D warnings`, ruff with every rule. Do not
+  add `#[allow(...)]`, `#[expect(...)]`, `# noqa` or `# type: ignore` to get green; configure
+  the rule in `Cargo.toml` / `pyproject.toml` with a reason.
+- Prefer the ty language server over text search for navigating Python.
+
+## Gotchas
+
+Those of one part of the code go in `.claude/rules/<part>.md`, with the `paths`
+they are for, and load when such a file is read.
+
+- `uv run` rebuilds the extension when Rust sources change (`cache-keys` in
+  `pyproject.toml`), so Python tests always see current Rust code. A new
+  non-`.rs` build input must be added to `cache-keys`.
+- A function exposed to Python changes in three places: `crates/py/src/lib.rs`,
+  the type stub `src/{{ package_name }}/_core.pyi`, and the re-export in `__init__.py`.
+- The version lives only in `[workspace.package]` in the root `Cargo.toml`.
+- `crates/py` has no Rust tests by design (a test binary would need libpython).
+- `.cargo/config.toml` points PyO3 at `.venv/bin/python`, so cargo commands
+  need `just setup` first.
+- Never share a target directory (`CARGO_TARGET_DIR`) between worktrees or
+  clones: cargo takes the other's build for its own and tests the wrong code.

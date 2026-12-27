@@ -1,0 +1,59 @@
+# {{ project_name }}
+
+{{ description }}
+
+A C++{{ cpp_standard }} library in the [pitchfork layout](https://github.com/vector-of-bool/pitchfork), built with CMake.
+
+## Layout
+
+- `include/{{ package_name }}/` - public headers (the API); `src/{{ package_name }}/` - implementation
+- `tests/*.test.cpp` - Catch2 tests
+- `examples/` - small programs that use the library the way a consumer would
+- `tools/` - the gate; `docs/` - Doxygen configuration; `cmake/` - vendored CPM.cmake
+- `build/<preset>/` - build trees, one per preset in `CMakePresets.json` (`dev`, `san`, `coverage`, `release`)
+
+## Commands
+
+Use `just` (bare `just` lists the recipes), which wraps the CMake presets; do
+not invoke the compiler or `make` directly.
+
+- `just test "<test name>"` - builds, and runs the tests you are working on; the arguments go to the test runner
+- `just lint <files>` - clang-tidy on the files you name
+- Dependencies: `CPMAddPackage(...)` with a pinned version, in the CMake file that needs it
+
+## Checks
+
+`tools/gate.py` notes the content each check passed on, and runs it again only
+when something it reads has changed; clang-tidy has a note for each file.
+`just due` says what is left to run, and `tools/checks.py` what each check reads.
+
+| When | What runs | Who runs it |
+| --- | --- | --- |
+| While you edit | `just test "<test name>"` for the tests in question | whoever edits |
+| At each commit, and when a turn that changed files ends | the quick gate, `just verify`: format (it rewrites), build, tests, and clang-tidy on the changed files and on one user of each changed header | hooks |
+| Once, before a branch is merged or pushed | the full gate, `just check`: besides, clang-tidy on every file that a change can reach, and the tests under ASan + UBSan | the main agent, in the background |
+
+- Don't run a gate, the whole suite or a sanitizer to find out whether you are done.
+  Commit or finish: a failure comes back to you.
+- A subagent that reviews or explores runs no gate, only the tests that prove or
+  disprove a finding.
+- Don't edit files while a gate runs: what it checked is then not noted. A
+  commit waits for a gate that is running.
+- Tests run at every commit, so keep each under a few seconds.
+- A new kind of file counts as read by the checks. If a check starts reading
+  one that is left out (say, a README used as a doctest), change `tools/checks.py`.
+
+## Verification
+
+- A behaviour change needs a Catch2 test in `tests/` that fails before the change and passes after.
+- Compiler warnings and clang-tidy findings are errors. Do not add `NOLINT` or
+  warning pragmas to get green; configure the check in `.clang-tidy` with a reason.
+
+## Gotchas
+
+Those of one part of the code go in `.claude/rules/<part>.md`, with the `paths`
+they are for, and load when such a file is read.
+
+- A new `.cpp` under `src/` or `examples/` must be added to its target in the
+  matching `CMakeLists.txt` (tests are globbed).
+- Dependencies are downloaded once into `.cache/cpm` and shared by all presets.

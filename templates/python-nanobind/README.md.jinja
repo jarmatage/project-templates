@@ -1,0 +1,36 @@
+# {{ project_name }}
+
+{{ description }}
+
+A Python package implemented in C++{{ cpp_standard }} with
+[nanobind](https://nanobind.readthedocs.io), built by
+[scikit-build-core](https://scikit-build-core.readthedocs.io).
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/), [just](https://just.systems/), a
+C++{{ cpp_standard }} compiler (GCC or Clang), CMake 3.26+, Ninja, clang-format and
+clang-tidy; clangd (for editors) and ccache are used when present.
+The Python tools are installed by `uv sync`. `just doctor` reports what is missing.
+
+```sh
+just setup   # create the environment (builds the extension), configure the dev build, install git hooks
+just verify  # the quick gate: format, build, type check, tests, and lint of what changed
+just check   # the full gate, before a merge: also the sanitizers, docs and all of clang-tidy
+just         # list every recipe
+```
+
+| Task | Python | C++ |
+| --- | --- | --- |
+| Build and dependencies | uv, scikit-build-core | CMake presets, Ninja, CPM.cmake |
+| Format and lint | ruff | clang-format, clang-tidy |
+| Type check | ty | - |
+| Tests and coverage | pytest, pytest-cov | Catch2, gcovr, ASan + UBSan |
+| Docs | MkDocs Material, mkdocstrings | - |
+
+Git hooks run through prek. The repository carries Claude Code settings (`CLAUDE.md`, `.claude/`): `just verify`
+runs at each commit and before Claude finishes a turn that changed files. Both
+gates run a check only if something it reads has changed since it last passed
+(`tools/gate.py`).
+
+The Astral plugin provides Claude with the ty language server.

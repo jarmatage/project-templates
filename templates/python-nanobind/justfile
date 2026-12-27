@@ -1,0 +1,128 @@
+# Developer commands. `just verify`, the quick gate, and `just check`, the full one,
+# run the checks that are due (tools/gate.py; tools/checks.py says what each reads).
+
+package := `ls src`
+cpp_files := `find cpp -name '*.cpp' -o -name '*.hpp' | sort | tr '\n' ' '`
+stubgen := "uv run python -m nanobind.stubgen -q -m " + package + "._core"
+
+default:
+    @just --list
+
+# Create the environment (builds the extension), configure the dev build, install the git hooks
+setup:
+    uv sync
+    cmake --preset dev
+    -git rev-parse --git-dir > /dev/null 2>&1 && uv run prek install
+
+# Report missing tools
+doctor:
+    @command -v uv > /dev/null || echo "MISSING uv: https://docs.astral.sh/uv/getting-started/installation/"
+    @command -v c++ > /dev/null || command -v g++ > /dev/null || command -v clang++ > /dev/null || echo "MISSING a C++ compiler (g++ or clang++)"
+    @command -v cmake > /dev/null || echo "MISSING cmake: install your distribution's cmake package"
+    @command -v ninja > /dev/null || echo "MISSING ninja: install your distribution's ninja package (ninja-build on Debian, Ubuntu and Fedora)"
+    @command -v clang-format > /dev/null || echo "MISSING clang-format: install your distribution's clang-format package"
+    @command -v clang-tidy > /dev/null || echo "MISSING clang-tidy: install your distribution's clang-tidy package"
+    @command -v python3 > /dev/null || echo "MISSING python3 (tools/gate.py): install your distribution's python3 package"
+    @command -v ccache > /dev/null || echo "OPTIONAL ccache not found: rebuilds will be slower"
+    @test -d .venv || echo "No .venv yet: run 'just setup'"
+    @test -f build/dev/compile_commands.json || echo "No dev build yet (clangd and clang-tidy need it): run 'just setup'"
+
+# Format C++ and Python; apply safe Python lint fixes
+fmt:
+    clang-format -i {{ cpp_files }}
+    uv run --only-dev ruff check --fix-only --unfixable F401 --quiet
+    uv run --only-dev ruff format --quiet
+
+# Fail if anything is unformatted (--only-dev: ruff does not need the extension built)
+fmt-check:
+    clang-format --dry-run --Werror {{ cpp_files }}
+    uv run --only-dev ruff format --check
+
+# Lint with clang-tidy and ruff
+lint: lint-cpp lint-py
+
+# Lint with clang-tidy: the files given, or all that a change since their last pass can reach; warnings are errors
+[no-exit-message]
+[positional-arguments]
+lint-cpp *files:
+    @python3 tools/gate.py lint "$@"
+
+# Lint Python with ruff
+lint-py:
+    uv run --only-dev ruff check
+
+# Regenerate the type stub (signatures and docstrings) from the built extension
+stubs:
+    {{ stubgen }} -o src/{{ package }}/_core.pyi
+
+# Type-check Python with ty, after checking that the committed stub matches the extension
+typecheck:
+    {{ stubgen }} -o build/_core.pyi
+    diff -u src/{{ package }}/_core.pyi build/_core.pyi || (echo "Stub is stale: run 'just stubs'" && exit 1)
+    uv run ty check
+
+# Build, and run the C++ tests: all, or those that the arguments select, as Catch2 takes them (just test-cpp "fibonacci*")
+[positional-arguments]
+test-cpp *args: build-dev
+    #!/bin/sh
+    if [ $# -eq 0 ]; then exec ctest --preset dev; fi
+    exec build/dev/cpp/tests/core_tests "$@"
+
+# The build needs nanobind from .venv, which a new worktree does not have.
+[private]
+configure-dev:
+    uv sync --only-dev --inexact --quiet
+    cmake --preset dev
+
+[private]
+build-dev: configure-dev
+    cmake --build --preset dev
+
+# Run all C++ tests in the build that is there
+[private]
+run-tests-cpp:
+    ctest --preset dev
+
+# Run the Python tests against a freshly built extension; extra arguments go to pytest
+[positional-arguments]
+test-py *args:
+    uv run pytest "$@"
+
+# Run all tests
+test: test-cpp test-py
+
+# Run the native tests under AddressSanitizer and UndefinedBehaviorSanitizer
+test-san:
+    cmake --workflow --preset san
+
+# Coverage: C++ core via gcovr, Python package via pytest-cov
+cov:
+    cmake --workflow --preset coverage
+    uv run gcovr --root . --filter cpp/include --filter cpp/src --exclude-directories build/coverage/_deps build/coverage
+    uv run pytest --cov
+
+# Build the MkDocs site into site/
+docs:
+    uv run --group docs mkdocs build --strict
+
+# Serve the docs with live reload; `just stubs` refreshes the API page: just docs-serve [port]
+docs-serve port="8000":
+    uv run --group docs mkdocs serve --dev-addr localhost:{{ port }}
+
+# Build the sdist and wheel into dist/
+build:
+    uv build
+
+# The quick gate: format, build, type-check, test, and lint what changed. Commits and Claude's hooks run it
+[no-exit-message]
+verify *args:
+    @python3 tools/gate.py quick {{ args }}
+
+# The full gate, once before a branch is merged: every check that is due, also the sanitizers and docs
+[no-exit-message]
+check *args:
+    @python3 tools/gate.py full {{ args }}
+
+# Say which checks are due
+due:
+    @python3 tools/gate.py due

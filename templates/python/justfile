@@ -1,0 +1,68 @@
+# Developer commands. `just verify`, the quick gate, and `just check`, the full one,
+# run the checks that are due (tools/gate.py; tools/checks.py says what each reads).
+
+default:
+    @just --list
+
+# Create the environment and install the git hooks
+setup:
+    uv sync
+    -git rev-parse --git-dir > /dev/null 2>&1 && uv run prek install
+
+# Report missing tools
+doctor:
+    @command -v uv > /dev/null || echo "MISSING uv: https://docs.astral.sh/uv/getting-started/installation/"
+    @command -v python3 > /dev/null || echo "MISSING python3 (tools/gate.py): install your distribution's python3 package"
+    @test -d .venv || echo "No .venv yet: run 'just setup'"
+
+# Format and apply safe lint fixes (unused imports are left for you to resolve)
+fmt:
+    uv run ruff check --fix-only --unfixable F401 --quiet
+    uv run ruff format --quiet
+
+# Fail if anything is unformatted
+fmt-check:
+    uv run ruff format --check
+
+# Lint with ruff
+lint:
+    uv run ruff check
+
+# Type-check with ty
+typecheck:
+    uv run ty check
+
+# Run tests; extra arguments go to pytest (just test -k name)
+[positional-arguments]
+test *args:
+    uv run pytest "$@"
+
+# Run tests with a coverage report
+cov:
+    uv run pytest --cov
+
+# Build the documentation site into site/
+docs:
+    uv run --group docs mkdocs build --strict
+
+# Serve the docs with live reload: just docs-serve [port]
+docs-serve port="8000":
+    uv run --group docs mkdocs serve --dev-addr localhost:{{ port }}
+
+# Build the sdist and wheel into dist/
+build:
+    uv build
+
+# The quick gate: format, lint, type-check and test. Commits and Claude's hooks run it
+[no-exit-message]
+verify *args:
+    @python3 tools/gate.py quick {{ args }}
+
+# The full gate, once before a branch is merged: every check that is due, also the docs
+[no-exit-message]
+check *args:
+    @python3 tools/gate.py full {{ args }}
+
+# Say which checks are due
+due:
+    @python3 tools/gate.py due

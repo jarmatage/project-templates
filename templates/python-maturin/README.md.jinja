@@ -1,0 +1,35 @@
+# {{ project_name }}
+
+{{ description }}
+
+A Python package implemented in Rust with [PyO3](https://pyo3.rs), built by
+[maturin](https://www.maturin.rs).
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/), [rustup](https://rustup.rs) and
+[just](https://just.systems/). `just doctor` lists any missing cargo tools
+with install commands.
+
+```sh
+just setup   # create the environment (builds the extension), install git hooks
+just verify  # the quick gate: format, lint, type check, Rust and Python tests
+just check   # the full gate, before a merge: also doctests, docs, dependency policy
+just         # list every recipe
+```
+
+| Task | Python | Rust |
+| --- | --- | --- |
+| Build and dependencies | uv, maturin | cargo |
+| Format and lint | ruff | rustfmt, clippy |
+| Type check | ty | - |
+| Tests and coverage | pytest, pytest-cov | cargo-nextest, cargo-llvm-cov |
+| Dependency policy | - | cargo-deny |
+| Docs | MkDocs Material, mkdocstrings | rustdoc |
+
+Git hooks run through prek. The repository carries Claude Code settings (`CLAUDE.md`, `.claude/`): `just verify`
+runs at each commit and before Claude finishes a turn that changed files. Both
+gates run a check only if something it reads has changed since it last passed
+(`tools/gate.py`).
+
+The Astral plugin provides Claude with the ty language server.

@@ -1,0 +1,56 @@
+# {{ project_name }}
+
+{{ description }}
+
+## Layout
+
+- `src/{{ package_name }}/` - the package (fully typed; ships `py.typed`)
+- `docs/` - MkDocs site; the API page is generated from docstrings
+- `tools/` - the gate
+
+## Commands
+
+Use `just` (bare `just` lists the recipes) and `uv run`; never `pip` or a bare `python`.
+
+- `just test -k name` - run the tests you are working on
+- `uv add <pkg>` / `uv add --dev <pkg>` - change dependencies
+
+## Checks
+
+`tools/gate.py` notes the content each check passed on, and runs it again only
+when something it reads has changed.
+`just due` says what is left to run, and `tools/checks.py` what each check reads.
+
+| When | What runs | Who runs it |
+| --- | --- | --- |
+| While you edit | `just test -k name` for the tests in question | whoever edits |
+| At each commit, and when a turn that changed files ends | the quick gate, `just verify`: format (it rewrites), lint, type check and tests | hooks |
+| Once, before a branch is merged or pushed | the full gate, `just check`: besides, the docs | the main agent |
+
+- Don't run a gate or the whole suite to find out whether you are done.
+  Commit or finish: a failure comes back to you.
+- A subagent that changes code works in its own worktree, runs only the tests it
+  is working on, and commits. The main agent merges the branches and runs
+  `just check` once.
+- A subagent that reviews or explores runs no gate, only the tests that prove or
+  disprove a finding.
+- Don't edit files while a gate runs: what it checked is then not noted. A
+  commit waits for a gate that is running.
+- Tests run at every commit, so keep each under a few seconds.
+- A new kind of file counts as read by the checks. If a check starts reading
+  one that is left out (say, a README used as a doctest), change `tools/checks.py`.
+
+## Verification
+
+- A behaviour change needs a test in `tests/` that fails before the change and passes after.
+- ruff runs with every rule enabled. Do not add `# noqa` or `# type: ignore`
+  to get green; if a rule is wrong for this project, disable it in
+  `pyproject.toml` with a reason.
+- Prefer the ty language server over text search for navigating Python.
+
+## Gotchas
+
+Those of one part of the code go in `.claude/rules/<part>.md`, with the `paths`
+they are for, and load when such a file is read.
+
+- Warnings raised during tests are errors (`filterwarnings = ["error"]`).
